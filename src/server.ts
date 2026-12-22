@@ -49,6 +49,15 @@ interface ScaffoldPayloadResolution {
 
 type NegotiationRole = "prompt_a" | "prompt_b";
 
+class HttpError extends Error {
+    constructor(
+        public readonly statusCode: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
 interface NegotiateRequestOptions {
     baseUrl?: string;
     path: string;
@@ -144,10 +153,15 @@ export function resolveScaffoldRequestPayload(
 async function handlePublicSitesRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
     // Remove "/public-sites" prefix and normalize
     const url = new URL(request.url ?? "/", "http://localhost");
-    let relPath = url.pathname.replace(/^\/public-sites\/?/, "");
-    // Prevent directory traversal
-    relPath = relPath.replace(/\.\.+/g, "");
-    let filePath = path.join(publicSitesDir, relPath);
+    const relPath = decodeURIComponent(url.pathname.replace(/^\/public-sites\/?/, ""));
+    const resolvedRoot = path.resolve(publicSitesDir);
+    let filePath = path.resolve(resolvedRoot, relPath);
+    const relative = path.relative(resolvedRoot, filePath);
+
+    if (relative.startsWith("..") || path.isAbsolute(relative)) {
+        sendJson(response, 400, { error: "Invalid public site path." });
+        return;
+    }
 
     // If path is a directory or ends with /, serve index.html
     let statInfo: import("node:fs").Stats | undefined;
@@ -241,7 +255,8 @@ async function handleRequest(request: IncomingMessage, response: ServerResponse)
 
         await handleUiRequest(response, requestUrl.pathname);
     } catch (error) {
-        sendJson(response, 500, {
+        const statusCode = error instanceof HttpError ? error.statusCode : 500;
+        sendJson(response, statusCode, {
             error: toErrorMessage(error),
         });
     }
@@ -711,7 +726,15 @@ async function resolveUiAssetPath(pathname: string): Promise<string | null> {
 }
 
 export async function listPublicSites(rootDirectory = publicSitesDir): Promise<string[]> {
-    const entries = await readdir(rootDirectory, { withFileTypes: true });
+    let entries;
+    try {
+        entries = await readdir(rootDirectory, { withFileTypes: true });
+    } catch (error) {
+        if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") {
+            return [];
+        }
+        throw error;
+    }
     const candidates = entries.filter((entry) => entry.isDirectory());
 
     const sites = await Promise.all(
@@ -767,11 +790,19 @@ async function requestNegotiationJson(options: NegotiateRequestOptions): Promise
     const targetPath = options.path.startsWith("/") ? options.path : `/${options.path}`;
     const targetUrl = `${targetBaseUrl}${targetPath}`;
 
-    const response = await fetch(targetUrl, {
-        method: options.method ?? "GET",
-        headers: { "Content-Type": "application/json" },
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    });
+    let response: Response;
+    try {
+        response = await fetch(targetUrl, {
+            method: options.method ?? "GET",
+            headers: { "Content-Type": "application/json" },
+            body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        });
+    } catch {
+        throw new HttpError(
+            503,
+            `Negotiation service unreachable at ${targetBaseUrl}. Start it locally or set a reachable base URL.`,
+        );
+    }
 
     const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
@@ -779,7 +810,7 @@ async function requestNegotiationJson(options: NegotiateRequestOptions): Promise
         const detail = typeof payload.detail === "string"
             ? payload.detail
             : `Negotiation API returned ${response.status}.`;
-        throw new Error(detail);
+        throw new HttpError(response.status >= 400 && response.status < 600 ? response.status : 502, detail);
     }
 
     return payload;

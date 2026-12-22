@@ -26,6 +26,12 @@ test("listPublicSites returns only browseable public sites", async () => {
     }
 });
 
+test("listPublicSites returns empty array when directory does not exist", async () => {
+    const missing = path.join(os.tmpdir(), `waelio-missing-sites-${Date.now()}`);
+    const sites = await listPublicSites(missing);
+    assert.deepEqual(sites, []);
+});
+
 test("listPublicSites sorts browseable site names", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "waelio-public-sites-"));
 

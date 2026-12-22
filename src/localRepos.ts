@@ -1,13 +1,30 @@
+import { existsSync } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
-const configuredLocalReposRoot = process.env.WAELIO_LOCAL_ROOT?.trim();
+function resolveDefaultLocalReposRoot(): string {
+    const configured = process.env.WAELIO_LOCAL_ROOT?.trim();
+    if (configured && configured.length > 0) {
+        return path.resolve(configured);
+    }
 
-export const DEFAULT_LOCAL_REPOS_ROOT = path.resolve(
-    configuredLocalReposRoot && configuredLocalReposRoot.length > 0
-        ? configuredLocalReposRoot
-        : "/Users/waelio/Code/GitHub",
-);
+    const home = os.homedir();
+    const candidates = [
+        path.join(home, "Documents", "Code", "GitHub"),
+        path.join(home, "Code", "GitHub"),
+    ];
+
+    for (const candidate of candidates) {
+        if (existsSync(candidate)) {
+            return path.resolve(candidate);
+        }
+    }
+
+    return path.resolve(process.cwd());
+}
+
+export const DEFAULT_LOCAL_REPOS_ROOT = resolveDefaultLocalReposRoot();
 
 const IGNORED_TOP_LEVEL_NAMES = new Set([".DS_Store"]);
 const IGNORED_SECOND_LEVEL_NAMES = new Set([".build", ".git", "build", "dist", "node_modules", "tmp"]);

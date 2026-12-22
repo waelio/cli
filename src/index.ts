@@ -1,9 +1,22 @@
 #!/usr/bin/env node
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Command } from "commander";
 
 import { DEFAULT_SITEFORGE_REPO, runBuild, runDoctor } from "./siteforge.js";
 import { scaffold } from "./scaffold.js";
+
+function readPackageVersion(): string {
+    try {
+        const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../package.json");
+        const parsed = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
+        return parsed.version ?? "0.0.0";
+    } catch {
+        return "0.0.0";
+    }
+}
 
 async function main(): Promise<void> {
     const program = new Command();
@@ -11,7 +24,7 @@ async function main(): Promise<void> {
     program
         .name("waelio")
         .description("Build the waelio/siteforge website from a local checkout or fresh clone")
-        .version("0.1.0")
+        .version(readPackageVersion())
         .showHelpAfterError();
 
     program
@@ -65,7 +78,7 @@ async function main(): Promise<void> {
         .description(
             "Scaffold a Next.js + NestJS project from a siteforge blueprint JSON",
         )
-        .option("--out <dir>", "output root (default: siteforge/sites)")
+        .option("--out <dir>", "output root (default: ./public-sites)")
         .option("--no-git", "skip git init / initial commit")
         .action(
             async (

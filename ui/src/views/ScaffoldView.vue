@@ -74,7 +74,17 @@ const groups: OptionGroup[] = [
   {
     key: "integrations",
     title: "Integrations",
-    items: ["Stripe", "CRM", "Email & SMS", "Analytics"],
+    items: [
+      "Next.js",
+      "Vue",
+      "React",
+      "Svelte",
+      "Angular",
+      "Stripe",
+      "CRM",
+      "Email & SMS",
+      "Analytics",
+    ],
   },
   {
     key: "locales",
@@ -187,7 +197,7 @@ function generateBlueprint(): void {
     $schema: "https://waelio.dev/schemas/blueprint/v1.json",
     generator: {
       name: "waelio-cli",
-      version: "0.1.2",
+      version: "0.1.17",
       url: "https://github.com/waelio/cli",
     },
     id: crypto.randomUUID(),
@@ -255,8 +265,14 @@ async function buildSite(): Promise<void> {
       }),
     });
     if (!res.ok) {
-      const text = await res.text();
-      logBuild(`error: ${res.status} ${text}`);
+      if (res.status === 404) {
+        logBuild(
+          "error: 404 — local API not available on this host. Run `waelio ui` locally to scaffold projects.",
+        );
+      } else {
+        const text = await res.text();
+        logBuild(`error: ${res.status} ${text}`);
+      }
       buildStatus.value = "error";
       return;
     }
@@ -308,17 +324,15 @@ async function deployToSiteforge(): Promise<void> {
   }
 }
 
-async function downloadBuildResult(): Promise<void> {
+function downloadBuildResult(): void {
   if (!buildResult.value) return;
   const blob = new Blob([buildResult.value], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "siteforge-package.json";
+  a.download = "siteforge-result.json";
   a.click();
   URL.revokeObjectURL(url);
-
-  await deployToSiteforge();
 }
 
 function resetAll(): void {
@@ -430,7 +444,7 @@ function resetAll(): void {
           buildStatus === 'running'
         "
         @click="deployToSiteforge"
-        style="background: var(--fg); color: #111;"
+        style="background: var(--fg); color: var(--bg);"
       >
         Deploy to Siteforge Webhook
       </button>
@@ -440,7 +454,7 @@ function resetAll(): void {
         :disabled="!buildResult"
         @click="downloadBuildResult"
       >
-        Download package
+        Download result
       </button>
     </div>
     <pre v-if="showPreview && blueprint" class="preview">{{ blueprint }}</pre>

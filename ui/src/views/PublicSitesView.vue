@@ -38,6 +38,9 @@ async function loadSites(): Promise<void> {
   try {
     const res = await fetch("/api/public-sites", { cache: "no-store" });
     if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error("Local API unavailable on this host. Run `waelio ui` locally.");
+      }
       throw new Error(`Error: ${res.status}`);
     }
     serviceStatus.value = "online";
@@ -150,7 +153,7 @@ onMounted(loadSites);
   flex-wrap: wrap;
 }
 .pill {
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid color-mix(in srgb, var(--fg) 25%, transparent);
   border-radius: 999px;
   padding: 0.18rem 0.6rem;
   font-size: 0.8rem;
@@ -184,9 +187,9 @@ onMounted(loadSites);
   align-items: center;
   gap: 0.65rem;
   padding: 0.75rem 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent);
   border-radius: 0.375rem;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--fg) 4%, transparent);
   transition: background 0.2s;
 }
 .site-dot {
@@ -203,7 +206,7 @@ onMounted(loadSites);
   background: #ef4444;
 }
 .site-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--fg) 9%, transparent);
 }
 .site-link {
   color: var(--fg);

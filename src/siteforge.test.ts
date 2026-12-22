@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { stat } from "node:fs/promises";
 import test from "node:test";
 
-import { DEFAULT_SITEFORGE_REPO, createBuildPlan, formatBuildPlan, formatDoctorReport } from "./siteforge.js";
+import {
+    DEFAULT_SITEFORGE_REPO,
+    createBuildPlan,
+    formatBuildPlan,
+    formatDoctorReport,
+    prepareBuildPlan,
+} from "./siteforge.js";
 
 test("createBuildPlan clones and builds when no source path is provided", () => {
     const plan = createBuildPlan({
@@ -60,4 +67,10 @@ test("formatDoctorReport renders success and failure rows", () => {
 
     assert.match(output, /✔ git: git version 2\.x/);
     assert.match(output, /✘ go: Command not found: go/);
+});
+
+test("prepareBuildPlan does not create a temp directory on dryRun", async () => {
+    const plan = await prepareBuildPlan({ dryRun: true });
+    assert.equal(plan.usesExistingSource, false);
+    await assert.rejects(() => stat(plan.projectDir));
 });

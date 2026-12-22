@@ -209,6 +209,13 @@ async function resolveProjectDir(
         };
     }
 
+    if (options.dryRun) {
+        return {
+            projectDir: path.join(os.tmpdir(), "waelio-siteforge-dry-run"),
+            usesExistingSource: false,
+        };
+    }
+
     const projectDir = await mkdtemp(path.join(os.tmpdir(), "waelio-siteforge-"));
 
     return {
